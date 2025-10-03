@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F3TAIL - Накорми мышку</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #f0f8ff 0%, #e6f3ff 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .title {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: 32px;
+            color: #007bff;
+            margin: 3cm 0 -2cm 0;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-shadow: 2px 2px 4px rgba(0, 123, 255, 0.3);
+            position: relative;
+        }
+        .title::after {
+            content: '';
+            display: block;
+            width: 60px;
+            height: 3px;
+            background: linear-gradient(to right, #007bff, #0056b3);
+            margin: 10px auto 0;
+            border-radius: 2px;
+        }
+        .main-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 60px;
+            max-width: 700px;
+            flex-wrap: wrap;
+            width: 100%;
+            flex-grow: 1;
+            margin-top: -7cm;
+        }
+        .mouse-zone {
+            position: relative;
+            display: inline-block;
+            margin-left: 2cm;
+        }
+        .mouse-img {
+            max-width: 297px;
+            height: auto;
+            border-radius: 12px;
+            animation: wiggle 2s infinite;
+            z-index: 2;
+        }
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(2deg); }
+            75% { transform: rotate(-2deg); }
+        }
+        .drop-area {
+            position: absolute;
+            top: -20px;
+            left: -20px;
+            right: -20px;
+            bottom: -20px;
+            border: 2px dashed transparent;
+            border-radius: 50%;
+            z-index: 1;
+            transition: border-color 0.2s;
+        }
+        .drop-area.drag-over {
+            border-color: #4caf50;
+        }
+        .cheese-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            margin-left: 2cm;
+        }
+        .cheese-pile {
+            position: relative;
+            width: 80px;
+            height: 80px;
+        }
+        .instruction {
+            font-size: 14px;
+            color: #333;
+            white-space: nowrap;
+            font-weight: normal;
+        }
+        .cheese {
+            position: absolute;
+            font-size: 40px;
+            cursor: grab;
+            user-select: none;
+            transition: opacity 0.3s, transform 0.2s;
+            z-index: 10;
+            touch-action: none;
+        }
+        .cheese:active {
+            cursor: grabbing;
+        }
+        .cheese.dragged {
+            z-index: 100;
+            transform: rotate(10deg);
+        }
+        .cheese.consumed {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.5);
+        }
+        .progress-section {
+            width: 100%;
+            max-width: 400px;
+            margin-top: -11cm;
+            padding-top: 20px;
+        }
+        .progress-label {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 10px;
+            font-style: italic;
+            font-weight: bold;
+        }
+        .progress-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #f0f0f0;
+            border-radius: 10px;
+            padding: 4px;
+            margin-bottom: 8px;
+            overflow: hidden;
+        }
+        .segment {
+            width: 10%;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin: 0 1px;
+            transform: scaleX(0);
+            transform-origin: left center;
+            transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        .segment.filled {
+            transform: scaleX(1);
+            background: linear-gradient(90deg, #4caf50, #45a049);
+            box-shadow: 0 2px 4px rgba(76, 175, 80, 0.3);
+        }
+        .segment.filled::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            animation: shimmer 1.5s infinite;
+            border-radius: 4px;
+        }
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .progress-percentages {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #999;
+            font-weight: bold;
+        }
+        .percentage {
+            flex: 1;
+            text-align: center;
+            font-weight: 900;
+            transition: color 0.3s ease;
+        }
+        .percentage.active {
+            color: #4caf50;
+            font-size: 14px;
+        }
+        .back-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 20px;
+        }
+        .back-btn:hover {
+            background: #0056b3;
+        }
+        /* Позиционирование сыров в кучке */
+        .cheese:nth-child(1) { top: 0; left: 0; }
+        .cheese:nth-child(2) { top: 5px; left: 10px; transform: rotate(5deg); }
+        .cheese:nth-child(3) { top: 10px; left: 5px; transform: rotate(-3deg); }
+        .cheese:nth-child(4) { top: 15px; left: 15px; transform: rotate(8deg); }
+        .cheese:nth-child(5) { top: 8px; left: 20px; transform: rotate(-5deg); }
+        .cheese:nth-child(6) { top: 20px; left: 0px; transform: rotate(2deg); }
+        .cheese:nth-child(7) { top: 25px; left: 25px; transform: rotate(-7deg); }
+        .cheese:nth-child(8) { top: 18px; left: 10px; transform: rotate(4deg); }
+        .cheese:nth-child(9) { top: 30px; left: 15px; transform: rotate(-2deg); }
+        .cheese:nth-child(10) { top: 22px; left: 30px; transform: rotate(6deg); }
+        /* Улучшенные стили для модального окна с анимацией */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out;
+            backdrop-filter: blur(5px);
+        }
+        .modal.show {
+            display: block;
+            opacity: 1;
+        }
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 30px;
+            border-radius: 15px;
+            width: 80%;
+            max-width: 600px;
+            text-align: center;
+            font-size: 28px;
+            color: black;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+            font-weight: bold;
+            line-height: 1.4;
+            transform: scale(0.8) translateY(-50px);
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.4s ease-in-out;
+            position: relative;
+        }
+        .modal-content.third-modal {
+            max-width: 780px;
+            padding: 39px;
+            font-size: 36px;
+        }
+        .modal-content.third-modal img {
+            max-width: 325px !important;
+        }
+        .modal.show .modal-content {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+        .close {
+            position: absolute;
+            right: 15px;
+            top: 15px;
+            font-size: 30px;
+            cursor: pointer;
+            color: #aaa;
+            font-weight: bold;
+            line-height: 1;
+            z-index: 1001;
+        }
+        .close:hover {
+            color: #000;
+        }
+        /* Стили для речевого пузыря */
+        .speech-bubble {
+            position: absolute;
+            top: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #fff;
+            padding: 5px 10px;
+            border-radius: 10px;
+            font-size: 16px;
+            color: #333;
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            animation: bubble 2s ease-out forwards;
+            z-index: 20;
+            pointer-events: none;
+        }
+        @keyframes bubble {
+            0% { 
+                opacity: 0; 
+                transform: translateX(-50%) translateY(0); 
+            }
+            20% { 
+                opacity: 1; 
+                transform: translateX(-50%) translateY(-10px); 
+            }
+            80% { 
+                opacity: 1; 
+            }
+            100% { 
+                opacity: 0; 
+                transform: translateX(-50%) translateY(-30px); 
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">Накорми мышку сыром</h1>
+    
+    <div class="main-content">
+        <div class="mouse-zone" id="mouseZone">
+            <div class="drop-area"></div>
+            <img class="mouse-img" src="mouse.png" alt="Мышка" />
+        </div>
+        <div class="cheese-section">
+            <div class="cheese-pile" id="cheesePile">
+                <!-- 10 сыров генерируются JS -->
+            </div>
+            <div class="instruction">Хватай сыр и тащи к мышке</div>
+        </div>
+    </div>
+    
+    <div class="progress-section">
+        <div class="progress-label">Мы уверены, что вы - тимлид - на:</div>
+        <div class="progress-bar" id="progressBar">
+            <!-- 10 сегментов генерируются JS -->
+        </div>
+        <div class="progress-percentages" id="percentages">
+            <!-- Проценты генерируются JS -->
+        </div>
+    </div>
+    
+    <button class="back-btn" onclick="window.location.href='index.html'">Вернуться</button>
+
+    <!-- Модальное окно -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <!-- Текст устанавливается динамически JS -->
+        </div>
+    </div>
+
+    <script>
+        const cheesePile = document.getElementById('cheesePile');
+        const progressBar = document.getElementById('progressBar');
+        const percentagesContainer = document.getElementById('percentages');
+        const mouseZone = document.getElementById('mouseZone');
+        const dropArea = mouseZone.querySelector('.drop-area');
+        const modal = document.getElementById('modal');
+        const modalContent = modal.querySelector('.modal-content');
+        let clicks = 0;
+        let attempts = 0;
+        const total = 10;
+        let draggedCheese = null;
+        let cheeses = [];
+        const segments = [];
+        const percentages = [];
+        const phrases = ["Ням-ням", "Круто", "Очень вкусно", "Хочу ещё", "Класс", "Такой сыр я люблю", "Пищу от восторга", "Кайфушечки", "Как мило", "Моя преееелесть", "Чудесно", "Всё, как я люблю"];
+
+        function createCheeses() {
+            // Очищаем кучку
+            cheesePile.innerHTML = '';
+            cheeses.length = 0;
+            // Создаём 10 сыров заново
+            for (let i = 0; i < total; i++) {
+                const cheese = document.createElement('div');
+                cheese.classList.add('cheese');
+                cheese.innerHTML = '🧀';
+                cheese.draggable = true;
+                cheese.addEventListener('dragstart', handleDragStart);
+                cheese.addEventListener('dragend', handleDragEnd);
+                // Touch support
+                cheese.addEventListener('touchstart', handleTouchStart, { passive: false });
+                cheese.addEventListener('touchmove', handleTouchMove, { passive: false });
+                cheese.addEventListener('touchend', handleTouchEnd, { passive: false });
+                cheesePile.appendChild(cheese);
+                cheeses.push(cheese);
+            }
+        }
+
+        // Инициализируем сыры
+        createCheeses();
+
+        // Создаём 10 сегментов шкалы
+        for (let i = 0; i < total; i++) {
+            const segment = document.createElement('div');
+            segment.classList.add('segment');
+            progressBar.appendChild(segment);
+            segments.push(segment);
+        }
+
+        // Создаём проценты снизу
+        for (let i = 1; i <= total; i++) {
+            const perc = document.createElement('div');
+            perc.classList.add('percentage');
+            perc.textContent = `${i * 10}%`;
+            percentagesContainer.appendChild(perc);
+            percentages.push(perc);
+        }
+
+        // Drag events
+        dropArea.addEventListener('dragover', handleDragOver);
+        dropArea.addEventListener('drop', handleDrop);
+
+        // Обработчик для закрытия модала кликом вне контента
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                closeAndReset();
+            }
+        });
+
+        // Обработчик для крестика
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('close')) {
+                closeAndReset();
+            }
+        });
+
+        function closeAndReset() {
+            modal.classList.remove('show');
+            setTimeout(() => {
+                modal.style.display = 'none';
+                if (attempts === 3) {
+                    window.location.href = 'index.html';
+                } else if (attempts === 2) {
+                    showThirdModal();
+                    attempts = 3; // Предотвращаем зацикливание
+                } else {
+                    resetGame();
+                }
+            }, 400); // Задержка для завершения анимации
+        }
+
+        function showThirdModal() {
+            modalContent.classList.add('third-modal');
+            modalContent.innerHTML = 'Зато мышка сытая<br><img src="mouse_1.png" alt="Сытая мышка" style="max-width: 250px; height: auto; border-radius: 12px; margin-top: 15px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);" /><span class="close">&times;</span>';
+            modal.style.display = 'block';
+            setTimeout(() => {
+                modal.classList.add('show');
+            }, 10); // Небольшая задержка для срабатывания display
+        }
+
+        function resetGame() {
+            clicks = 0;
+            // Пересоздаём сыры для гарантии 10 штук
+            createCheeses();
+            segments.forEach(segment => {
+                segment.classList.remove('filled');
+                segment.style.transform = ''; // Очищаем inline-стиль, чтобы CSS анимация работала
+            });
+            percentages.forEach(perc => perc.classList.remove('active'));
+            // Прогресс-бар всегда видим как фон
+            progressBar.style.opacity = '1';
+            progressBar.style.visibility = 'visible';
+        }
+
+        function handleDragStart(e) {
+            draggedCheese = this;
+            this.classList.add('dragged');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.innerHTML);
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragged');
+            if (!this.classList.contains('consumed')) {
+                // Очищаем inline стили для возврата к CSS
+                this.style.cssText = '';
+            }
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            dropArea.classList.add('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            dropArea.classList.remove('drag-over');
+            if (draggedCheese && clicks < total) {
+                feedMouse(draggedCheese);
+            }
+        }
+
+        // Touch events
+        function handleTouchStart(e) {
+            draggedCheese = this;
+            this.classList.add('dragged');
+            e.preventDefault();
+        }
+
+        function handleTouchMove(e) {
+            if (draggedCheese) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                draggedCheese.style.position = 'fixed';
+                draggedCheese.style.top = (touch.clientY - 20) + 'px';
+                draggedCheese.style.left = (touch.clientX - 20) + 'px';
+            }
+        }
+
+        function handleTouchEnd(e) {
+            if (draggedCheese) {
+                const touch = e.changedTouches[0];
+                const rect = mouseZone.getBoundingClientRect();
+                if (touch.clientX >= rect.left && touch.clientX <= rect.right &&
+                    touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
+                    feedMouse(draggedCheese);
+                } else {
+                    // Очищаем inline стили для возврата к CSS
+                    draggedCheese.style.cssText = '';
+                }
+                draggedCheese.classList.remove('dragged');
+            }
+        }
+
+        function feedMouse(cheese) {
+            if (clicks < total) {
+                clicks++;
+                cheese.classList.add('consumed');
+                const currentSegment = segments[clicks - 1];
+                currentSegment.classList.add('filled');
+                
+                // Анимация для процента
+                percentages.forEach(p => p.classList.remove('active'));
+                percentages[clicks - 1].classList.add('active');
+
+                // Звуковой эффект и пузырь
+                const randomPhrase = phrases[Math.floor(Math.random() * phrases.length)];
+                showSpeechBubble(randomPhrase);
+                speakPhrase(randomPhrase);
+
+                if (clicks === total) {
+                    attempts++;
+                    setTimeout(() => {
+                        if (attempts === 1) {
+                            modalContent.innerHTML = 'Хм, похоже вы действительно тимлид!<br>Но давайте убедимся в этом ещё раз?))) 🐭😊 <span class="close">&times;</span>';
+                        } else if (attempts === 2) {
+                            modalContent.innerHTML = 'Или у вас очень много свободного времени, или вы всё-таки ИИ 🐭🤖 <span class="close">&times;</span>';
+                        }
+                        modal.style.display = 'block';
+                        setTimeout(() => {
+                            modal.classList.add('show');
+                        }, 10); // Небольшая задержка для срабатывания display
+                    }, 300);
+                }
+            }
+        }
+
+        function showSpeechBubble(phrase) {
+            const bubble = document.createElement('div');
+            bubble.textContent = phrase;
+            bubble.classList.add('speech-bubble');
+            mouseZone.appendChild(bubble);
+            setTimeout(() => {
+                bubble.remove();
+            }, 2000);
+        }
+
+        function speakPhrase(phrase) {
+            if ('speechSynthesis' in window) {
+                speechSynthesis.cancel(); // Очищаем предыдущую речь для избежания перекрытий
+                const utterance = new SpeechSynthesisUtterance(phrase);
+                utterance.lang = 'ru-RU';
+                utterance.rate = 1.0 + Math.random() * 0.3; // Чуть быстрее для радости: 1.0–1.3
+                utterance.pitch = 1.5 + Math.random() * 0.5; // Выше тон для радостного настроения: 1.5–2.0
+                utterance.volume = 1; // Полная громкость
+
+                function setVoiceAndSpeak() {
+                    const voices = speechSynthesis.getVoices();
+                    // Ищем русский голос, предпочтительно женский (для "мышки")
+                    let ruVoice = voices.find(voice => voice.lang === 'ru-RU' && /female|жен/i.test(voice.name || voice.lang));
+                    if (!ruVoice) {
+                        ruVoice = voices.find(voice => voice.lang === 'ru-RU');
+                    }
+                    if (ruVoice) {
+                        utterance.voice = ruVoice;
+                    }
+                    speechSynthesis.speak(utterance);
+                }
+
+                if (speechSynthesis.getVoices().length > 0) {
+                    setVoiceAndSpeak();
+                } else {
+                    speechSynthesis.onvoiceschanged = setVoiceAndSpeak;
+                }
+            }
+        }
+    </script>
+</body>
+</html>
